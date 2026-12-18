@@ -118,6 +118,27 @@ def _inspect_openocd(exe_path: Path, in_path: bool, path_priority: int) -> OpenO
     )
 
 
+def find_bundled_openocd() -> OpenOcdInstallation | None:
+    """定位随本工具内置的标准 STM32 OpenOCD（兼容源码运行与 PyInstaller frozen 打包）。"""
+    roots: list[Path] = []
+    if getattr(sys, "frozen", False):
+        exe_dir = Path(sys.executable).resolve().parent
+        roots.append(exe_dir / "bundled" / "openocd")
+        meipass = getattr(sys, "_MEIPASS", "")
+        if meipass:
+            roots.append(Path(meipass) / "bundled" / "openocd")
+    else:
+        roots.append(Path(__file__).resolve().parent.parent.parent / "bundled" / "openocd")
+
+    for r in roots:
+        exe = r / "bin" / "openocd.exe"
+        if exe.is_file():
+            inst = _inspect_openocd(exe.resolve(), in_path=False, path_priority=-1)
+            inst.is_bundled = True
+            return inst
+    return None
+
+
 def _discover_all_openocd(path_entries: list[str], extra_hints: list[str] | None = None) -> list[OpenOcdInstallation]:
     seen: set[str] = set()
     results: list[OpenOcdInstallation] = []
@@ -174,6 +195,14 @@ def _discover_all_openocd(path_entries: list[str], extra_hints: list[str] | None
             if norm not in seen:
                 seen.add(norm)
                 results.append(_inspect_openocd(cand.resolve(), in_path=False, path_priority=-1))
+
+    # 3. 追加工具内置便携 STM32 OpenOCD（单独标记 is_bundled=True，供裸机探针/救砖兜底）
+    bundled = find_bundled_openocd()
+    if bundled is not None:
+        norm_b = str(Path(bundled.executable).resolve()).lower()
+        if norm_b not in seen:
+            seen.add(norm_b)
+            results.append(bundled)
 
     return results
 

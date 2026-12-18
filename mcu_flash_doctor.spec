@@ -6,13 +6,19 @@ from pathlib import Path
 block_cipher = None
 project_root = Path(SPECPATH)
 
+extra_datas = [
+    (str(project_root / "rules" / "flash_rules.yaml"), "rules"),
+]
+# 若存在裁剪内置 STM32 OpenOCD，整包内置进 .exe（零配置裸机即可跑硬件探针与救砖）
+bundled_ocd_root = project_root / "bundled" / "openocd"
+if (bundled_ocd_root / "bin" / "openocd.exe").is_file():
+    extra_datas.append((str(bundled_ocd_root), "bundled/openocd"))
+
 a = Analysis(
     [str(project_root / "main.py")],
     pathex=[str(project_root)],
     binaries=[],
-    datas=[
-        (str(project_root / "rules" / "flash_rules.yaml"), "rules"),
-    ],
+    datas=extra_datas,
     hiddenimports=[
         "lxml._elementpath",
         "lxml.etree",

@@ -11,6 +11,11 @@ venv/
 build/
 dist/
 
+# Bundled third-party OpenOCD binaries (GPL v2, shipped inside Release exe rather than git source)
+bundled/openocd/bin/
+bundled/openocd/scripts/
+bundled/openocd/licenses/
+
 # Logs & temporary diagnosis exports
 *.log
 flash_diagnosis_report*.md

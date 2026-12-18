@@ -210,6 +210,7 @@ class OpenOcdInstallation:
     hpm_openocd_dir: str = ""
     has_cmsis_dap_cfg: bool = False
     has_stlink_cfg: bool = False
+    is_bundled: bool = False      # 是否为随工具内置的便携 OpenOCD（仅用于探针/救砖兜底，不掩盖本机缺 OpenOCD）
 
 
 @dataclass

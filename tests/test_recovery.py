@@ -330,3 +330,39 @@ def test_audit_p0_regressions(tmp_path: Path) -> None:
         _proc_override=ProcessSnapshot(probe_ok=True),
     )
     assert "ART_ADDRESS_OUT_OF_RANGE" not in {i.rule_id for i in rep_ccm.items}
+
+    # 10. 内置 STM32 OpenOCD 兜底测试：本机 0 OpenOCD 时，CMake 仍如实报缺本机 OpenOCD，但救砖自动命中内置版
+    bundled_inst = OpenOcdInstallation(
+        executable="bundled/openocd/bin/openocd.exe",
+        version_line="0.12 Bundled",
+        in_path=False,
+        path_priority=-1,
+        scripts_dir=env.openocd_installs[1].scripts_dir,
+        supports_stm32=True,
+        stm32_targets=["stm32f1x.cfg", "stm32f4x.cfg"],
+        is_bundled=True,
+    )
+    env_bundled_only = EnvSnapshot(
+        os_info="Win",
+        python_version="3.13",
+        username="dev",
+        username_has_non_ascii=False,
+        arm_gcc_path="arm-none-eabi-gcc.exe",
+        cmake_path="cmake.exe",
+        openocd_installs=[bundled_inst],
+    )
+    rep_cmake_no_host_ocd = run_full_diagnosis(
+        project_dir=str(f4_ccm_dir),
+        rules=rules,
+        _env_override=env_bundled_only,
+        _usb_override=usb_dap,
+        _proc_override=ProcessSnapshot(probe_ok=True),
+    )
+    # 严守反虚假检测：CMake 工程绝不能把内置 OpenOCD 冒充成本机已装！
+    assert "TC_MISSING_STM32_OPENOCD" in {i.rule_id for i in rep_cmake_no_host_ocd.items}
+    # 但 Tab 6 救砖可自动兜底命中内置 OpenOCD 直接就绪！
+    plan_bundled = build_recovery_plan(
+        TargetFamily.STM32F4, RecoveryAction.MASS_ERASE, env_bundled_only, usb_dap, rules
+    )
+    assert plan_bundled.ready is True
+    assert plan_bundled.openocd_exe == "bundled/openocd/bin/openocd.exe"

@@ -83,10 +83,17 @@ def _escape_tcl_arg(value: str) -> str:
 
 
 def _pick_stm32_openocd(env: EnvSnapshot) -> OpenOcdInstallation | None:
+    """优先选本机标准 STM32 OpenOCD，本机未装时自动兜底使用随工具内置的标准 STM32 OpenOCD。"""
     cands = [o for o in env.openocd_installs if o.supports_stm32 and o.scripts_dir]
     if not cands:
         return None
-    cands.sort(key=lambda o: (0 if o.in_path else 1, o.path_priority if o.path_priority >= 0 else 999))
+    cands.sort(
+        key=lambda o: (
+            1 if o.is_bundled else 0,
+            0 if o.in_path else 1,
+            o.path_priority if o.path_priority >= 0 else 999,
+        )
+    )
     return cands[0]
 
 

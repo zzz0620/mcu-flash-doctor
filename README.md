@@ -43,9 +43,11 @@
 ## 三、获取与运行方式
 
 ### 方式 1：直接运行独立免安装 `.exe`（推荐发给战队成员）
-1. 在本仓库 **Releases** 页面下载 `MCU_Flash_Doctor.exe`（或使用 `build_exe.bat` 本地构建）。
+1. 在本仓库 **Releases** 页面下载最新版 `MCU_Flash_Doctor.exe`（或使用 `build_exe.bat` 本地构建）。
 2. 双击 `MCU_Flash_Doctor.exe` 直接打开桌面窗口，无需安装 Python 环境。
-3. 首次启动会自动在 `.exe` 同级目录释出 `rules/flash_rules.yaml`，战队后续踩到新坑可直接编辑该 YAML 文件并在软件内点击「热重载规则库」生效。
+3. **开箱即用内置 STM32 OpenOCD（v1.1.0+）**：Release 发布的 `.exe` 已内置精简版标准 STM32 xPack OpenOCD 0.12.0（GNU GPL v2，含 `openocd.exe`、`libusb-1.0.dll`、`libftdi1.dll` 及 STM32F1/F4/G4/H7 脚本）。即使电脑只装了 Keil（完全未装 OpenOCD 或 CubeProgrammer），插入 ST-Link / DAP-Link 也可直接运行「含硬件探针诊断」和「Tab 6 芯片救砖 / 硬刷 Flash」。
+   > 反虚假检测保证：内置 OpenOCD 仅作探针/救砖兜底，诊断 CMake 工程时仍会如实指出本机环境是否安装 OpenOCD，绝不掩盖本机环境缺口。
+4. 首次启动会自动在 `.exe` 同级目录释出 `rules/flash_rules.yaml`，战队后续踩到新坑可直接编辑该 YAML 文件并在软件内点击「热重载规则库」生效。
 
 ### 方式 2：源码运行（开发者 / 二次开发）
 要求 **Windows 10/11 + Python 3.10+**。

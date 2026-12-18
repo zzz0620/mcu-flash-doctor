@@ -710,10 +710,13 @@ class MainWindow(QMainWindow):
             if (report.usb and report.usb.devices)
             else "无调试器"
         )
-        ocd_stm = sum(1 for o in (report.env.openocd_installs if report.env else []) if o.supports_stm32)
-        ocd_hpm = sum(1 for o in (report.env.openocd_installs if report.env else []) if o.supports_hpm)
+        ocd_list = report.env.openocd_installs if report.env else []
+        ocd_stm = sum(1 for o in ocd_list if o.supports_stm32 and not o.is_bundled)
+        ocd_hpm = sum(1 for o in ocd_list if o.supports_hpm and not o.is_bundled)
+        has_bundled = any(o.supports_stm32 and o.is_bundled for o in ocd_list)
+        bundled_txt = "内置STM32=就绪" if has_bundled else "内置STM32=无"
         self.live_banner.setText(
-            f"工程: {proj_str}   |   USB调试器 ({usb_cnt}): {usb_str}   |   OpenOCD 能力: STM32={ocd_stm} / HPM={ocd_hpm}"
+            f"工程: {proj_str}   |   USB调试器 ({usb_cnt}): {usb_str}   |   OpenOCD: 本机(STM32={ocd_stm}/HPM={ocd_hpm}) / {bundled_txt}"
         )
 
     def _set_filter(self, filter_key: str) -> None:
@@ -847,9 +850,10 @@ class MainWindow(QMainWindow):
             for o in report.env.openocd_installs:
                 r = self.tbl_ocd.rowCount()
                 self.tbl_ocd.insertRow(r)
+                src_tag = "工具内置(兜底)" if o.is_bundled else (f"#{o.path_priority}" if o.in_path else "不在PATH")
                 vals = [
                     o.executable,
-                    f"#{o.path_priority}" if o.in_path else "不在PATH",
+                    src_tag,
                     f"是 ({len(o.stm32_targets)}个)" if o.supports_stm32 else "否 (无target/stm32*)",
                     "是" if o.supports_hpm else "否",
                     o.hpm_openocd_dir or o.scripts_dir or "-",
@@ -974,7 +978,9 @@ class MainWindow(QMainWindow):
             )
             self.cmd_edit.setText(cmd)
         else:
-            ocd = next((o for o in env.openocd_installs if o.supports_stm32), None)
+            stm_cands = [o for o in env.openocd_installs if o.supports_stm32 and o.scripts_dir]
+            stm_cands.sort(key=lambda o: (1 if o.is_bundled else 0, 0 if o.in_path else 1))
+            ocd = stm_cands[0] if stm_cands else None
             if not ocd:
                 QMessageBox.warning(
                     self,

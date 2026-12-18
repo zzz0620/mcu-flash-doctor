@@ -65,10 +65,17 @@ def _run_openocd(cmd: list[str], timeout: float = 8.0) -> tuple[int, str]:
 
 
 def _pick_stm32_openocd(env: EnvSnapshot) -> OpenOcdInstallation | None:
-    stm_list = [o for o in env.openocd_installs if o.supports_stm32]
+    """优先选本机已装的标准 STM32 OpenOCD，若本机未装则无缝兜底使用工具内置 OpenOCD。"""
+    stm_list = [o for o in env.openocd_installs if o.supports_stm32 and o.scripts_dir]
     if not stm_list:
         return None
-    stm_list.sort(key=lambda x: (0 if x.in_path else 1, x.path_priority if x.path_priority >= 0 else 999))
+    stm_list.sort(
+        key=lambda x: (
+            1 if x.is_bundled else 0,
+            0 if x.in_path else 1,
+            x.path_priority if x.path_priority >= 0 else 999,
+        )
+    )
     return stm_list[0]
 
 

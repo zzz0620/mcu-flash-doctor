@@ -105,8 +105,9 @@ def render_markdown_report(report: DiagnosisReport) -> str:
         lines.append(f"- HPM_SDK_BASE: `{e.hpm_sdk_base or '未找到'}` ({e.hpm_sdk_source})")
         lines.append(f"- 发现 OpenOCD ({len(e.openocd_installs)} 个):")
         for o in e.openocd_installs:
+            tag = "工具内置" if o.is_bundled else f"PATH顺位:{o.path_priority}"
             lines.append(
-                f"  - `{o.executable}` | PATH顺位:{o.path_priority} | STM32:{o.supports_stm32} | HPM:{o.supports_hpm} | {o.version_line}"
+                f"  - `{o.executable}` | {tag} | STM32:{o.supports_stm32} | HPM:{o.supports_hpm} | {o.version_line}"
             )
         lines.append(f"- 发现 Keil ({len(e.keil_installs)} 个):")
         for k in e.keil_installs:

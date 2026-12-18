@@ -435,32 +435,39 @@ def _check_toolchains(
     target_family: TargetFamily,
     items: list[DiagnosticItem],
 ) -> None:
-    # 1. CMake + OpenOCD 变体双向检查（极重要：防先楫 OpenOCD 与 STM32 OpenOCD 互踩！）
+    # 1. CMake + OpenOCD 变体双向检查（严格只统计本机用户安装的 OpenOCD，绝不用内置副本掩盖本机缺环境！）
+    host_openocds = [o for o in env.openocd_installs if not o.is_bundled]
+    has_bundled_stm32 = any(o.is_bundled and o.supports_stm32 for o in env.openocd_installs)
     need_stm32_openocd = proj_kind in (ProjectKind.CMAKE_STM32, ProjectKind.MIXED) or (
         proj_kind == ProjectKind.UNKNOWN and target_family.is_stm32
     )
     need_hpm_openocd = proj_kind == ProjectKind.CMAKE_HPM or target_family.is_hpm
 
     if need_stm32_openocd or proj_kind == ProjectKind.UNKNOWN:
-        stm_ocds = [o for o in env.openocd_installs if o.supports_stm32]
-        path_first = next((o for o in env.openocd_installs if o.in_path and o.path_priority == 0), None)
+        stm_ocds = [o for o in host_openocds if o.supports_stm32]
+        path_first = next((o for o in host_openocds if o.in_path and o.path_priority == 0), None)
         if need_stm32_openocd and not stm_ocds:
-            ev = [f"本机发现的 OpenOCD 数量: {len(env.openocd_installs)}"]
-            for o in env.openocd_installs:
+            ev = [f"本机用户安装的 OpenOCD 数量: {len(host_openocds)}"]
+            for o in host_openocds:
                 ev.append(f"- {o.executable} (支持STM32={o.supports_stm32}, 支持HPM={o.supports_hpm}, scripts={o.scripts_dir or '无'})")
+            if has_bundled_stm32:
+                ev.append("提示：本工具已自带内置 STM32 OpenOCD（仍可直接运行「含硬件探针诊断」与「Tab 6 芯片救砖」）。")
+            fixes_list = [
+                "下载安装标准 xPack OpenOCD（如 `xpack-openocd-0.12.0`）到纯英文目录并加入 PATH，供 CMake/VSCode 调用。",
+                "不要直接覆盖先楫 sdk_env 的 OpenOCD：在 STM32 工程的 CMake/任务脚本中显式指定标准 OpenOCD 路径，或按需切换 PATH 顺序。",
+            ]
+            if has_bundled_stm32:
+                fixes_list.append("如只需快速救砖或硬件探针，可直接使用本工具内置 OpenOCD，无需额外安装。")
             items.append(
                 DiagnosticItem(
                     rule_id="TC_MISSING_STM32_OPENOCD",
                     domain=DiagnosticDomain.TOOLCHAIN,
                     status=CheckStatus.FAIL,
                     confidence=ConfidenceLevel.VERIFIED_FACT,
-                    title="缺少支持 STM32 的标准 OpenOCD（现有 OpenOCD 不含 target/stm32*.cfg）",
-                    summary="STM32 CMake 烧录需要包含 `scripts/target/stm32f1x.cfg / stm32f4x.cfg` 的标准 OpenOCD；先楫 sdk_env 自带的是裁剪版 OpenOCD，没有 STM32 目标脚本！",
+                    title="本机缺少支持 STM32 的标准 OpenOCD（现有环境不含 target/stm32*.cfg）",
+                    summary="STM32 CMake 烧录需要本机装有含 `scripts/target/stm32*.cfg` 的标准 OpenOCD；先楫 sdk_env 自带裁剪版没有 STM32 目标脚本！",
                     evidence=ev,
-                    fixes=[
-                        "下载安装标准 xPack OpenOCD（如 `xpack-openocd-0.12.0`）到纯英文目录。",
-                        "不要直接覆盖先楫 sdk_env 的 OpenOCD：在 STM32 工程的 CMake/任务脚本中显式指定标准 OpenOCD 路径，或按需切换 PATH 顺序。",
-                    ],
+                    fixes=fixes_list,
                     priority=10,
                 )
             )
@@ -514,24 +521,24 @@ def _check_toolchains(
                     )
                 )
 
-    if proj_kind == ProjectKind.UNKNOWN and not env.openocd_installs and not env.keil_installs:
+    if proj_kind == ProjectKind.UNKNOWN and not host_openocds and not env.keil_installs:
         items.append(
             DiagnosticItem(
                 rule_id="TC_NO_FLASH_TOOL_FOUND",
                 domain=DiagnosticDomain.TOOLCHAIN,
                 status=CheckStatus.WARN,
                 confidence=ConfidenceLevel.VERIFIED_FACT,
-                title="本机未检测到 OpenOCD 或 Keil MDK",
-                summary="扫描 PATH 与常用安装盘符均未发现 OpenOCD 或 Keil MDK，无法执行烧录。",
-                evidence=["openocd_installs = 0", "keil_installs = 0"],
+                title="本机未检测到外部安装的 OpenOCD 或 Keil MDK",
+                summary="扫描 PATH 与常用安装盘符均未发现 OpenOCD 或 Keil MDK（注：本工具仍可用内置 STM32 OpenOCD 进行只读硬件探针与救砖）。" if has_bundled_stm32 else "扫描 PATH 与常用安装盘符均未发现 OpenOCD 或 Keil MDK，无法执行烧录。",
+                evidence=["host_openocd_installs = 0", "keil_installs = 0", f"bundled_stm32_openocd = {has_bundled_stm32}"],
                 fixes=["安装 Keil MDK、标准 xPack OpenOCD（STM32）或先楫 sdk_env（HPM6750）。"],
                 priority=20,
             )
         )
 
     if need_hpm_openocd:
-        hpm_ocds = [o for o in env.openocd_installs if o.supports_hpm]
-        path_first = next((o for o in env.openocd_installs if o.in_path and o.path_priority == 0), None)
+        hpm_ocds = [o for o in host_openocds if o.supports_hpm]
+        path_first = next((o for o in host_openocds if o.in_path and o.path_priority == 0), None)
         if not hpm_ocds:
             items.append(
                 DiagnosticItem(
