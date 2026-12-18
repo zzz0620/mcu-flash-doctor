@@ -1,0 +1,21 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.pytest_cache/
+.venv/
+venv/
+
+# PyInstaller build artifacts (releases are published via GitHub Releases)
+build/
+dist/
+
+# Logs & temporary diagnosis exports
+*.log
+flash_diagnosis_report*.md
+flash_diagnosis_report*.json
+
+# IDE
+.vscode/
+.idea/

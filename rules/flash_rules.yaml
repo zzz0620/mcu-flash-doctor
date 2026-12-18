@@ -1,0 +1,668 @@
+# MCU Flash Doctor 外部可扩展知识库与报错指纹规则
+# 支持：STM32F1 / F4 / G4 / H7（Keil MDK & CMake+OpenOCD）与 先楫 HPM6750（CMake+OpenOCD RISC-V JTAG）
+# 战队遇到新坑时，直接在本文件追加规则并在 GUI 点击「重载规则库」即可生效。
+
+chips:
+  stm32_dev_ids:
+    "0x412": "STM32F1 Low-density (F101/F102/F103)"
+    "0x410": "STM32F1 Medium-density (STM32F103C8/RB 等)"
+    "0x414": "STM32F1 High-density (STM32F103RC/VE/ZE 等)"
+    "0x418": "STM32F1 Connectivity line (F105/F107)"
+    "0x430": "STM32F1 XL-density"
+    "0x413": "STM32F405/F407/F415/F417"
+    "0x419": "STM32F427/F429/F437/F439"
+    "0x423": "STM32F401xB/C"
+    "0x433": "STM32F401xD/E"
+    "0x431": "STM32F411"
+    "0x421": "STM32F446"
+    "0x468": "STM32G431/G441"
+    "0x469": "STM32G473/G474/G483/G484"
+    "0x450": "STM32H742/H743/H750/H753"
+    "0x483": "STM32H723/H725/H730/H733/H735"
+    "0x480": "STM32H7A3/H7B0/H7B3"
+  hpm_jtag_idcodes:
+    "0x1000563d": "HPM6750 / HPM6000 系列 RISC-V JTAG TAP"
+    "0x2000563d": "HPM6750 / HPM6000 系列 RISC-V JTAG TAP (Rev)"
+    "0x10005635": "HPM5300 / HPM6000 系列 RISC-V JTAG TAP"
+  flash_ranges:
+    STM32F1:
+      flash_start: 0x08000000
+      flash_end: 0x08100000
+      ram_ranges:
+        - [0x20000000, 0x20020000]  # SRAM
+      arch: "EM_ARM"
+      protocol: "SWD"
+    STM32F4:
+      flash_start: 0x08000000
+      flash_end: 0x08200000
+      ram_ranges:
+        - [0x10000000, 0x10010000]  # CCMRAM
+        - [0x20000000, 0x20040000]  # SRAM1/2/3
+      arch: "EM_ARM"
+      protocol: "SWD"
+    STM32G4:
+      flash_start: 0x08000000
+      flash_end: 0x08080000
+      ram_ranges:
+        - [0x10000000, 0x10008000]  # CCMRAM
+        - [0x20000000, 0x20020000]  # SRAM1/2
+      arch: "EM_ARM"
+      protocol: "SWD"
+    STM32H7:
+      flash_start: 0x08000000
+      flash_end: 0x08200000
+      ram_ranges:
+        - [0x00000000, 0x00010000]  # ITCM
+        - [0x20000000, 0x20020000]  # DTCM
+        - [0x24000000, 0x24080000]  # AXI SRAM
+        - [0x30000000, 0x30048000]  # SRAM1/2/3
+        - [0x38000000, 0x38010000]  # SRAM4
+        - [0x38800000, 0x38801000]  # Backup SRAM
+      arch: "EM_ARM"
+      protocol: "SWD"
+    HPM6750:
+      flash_start: 0x80000000
+      flash_end: 0x90000000
+      ram_ranges:
+        - [0x00000000, 0x00040000]  # ILM
+        - [0x00080000, 0x000C0000]  # DLM
+        - [0x01080000, 0x01280000]  # AXI SRAM
+        - [0x40000000, 0x50000000]  # SDRAM
+      arch: "EM_RISCV"
+      protocol: "JTAG"
+
+usb_probes:
+  - vid: "0483"
+    pid: "3744"
+    vendor: "ST-Link"
+    name: "ST-Link V1"
+    supports_swd: true
+    supports_jtag: false
+    interface_hint: "stlink-v1"
+  - vid: "0483"
+    pid: "3748"
+    vendor: "ST-Link"
+    name: "ST-Link V2"
+    supports_swd: true
+    supports_jtag: false
+    interface_hint: "stlink-v2"
+  - vid: "0483"
+    pid: "374B"
+    vendor: "ST-Link"
+    name: "ST-Link V2-1 (带虚拟串口)"
+    supports_swd: true
+    supports_jtag: false
+    interface_hint: "stlink-v2-1"
+  - vid: "0483"
+    pid: "3752"
+    vendor: "ST-Link"
+    name: "ST-Link V2-1 (无大容量存储)"
+    supports_swd: true
+    supports_jtag: false
+    interface_hint: "stlink-v2-1"
+  - vid: "0483"
+    pid: "374E"
+    vendor: "ST-Link"
+    name: "ST-Link V3"
+    supports_swd: true
+    supports_jtag: false
+    interface_hint: "stlink-v3"
+  - vid: "0483"
+    pid: "374F"
+    vendor: "ST-Link"
+    name: "ST-Link V3 (Bridge)"
+    supports_swd: true
+    supports_jtag: false
+    interface_hint: "stlink-v3"
+  - vid: "0483"
+    pid: "3753"
+    vendor: "ST-Link"
+    name: "ST-Link V3 (2VCP)"
+    supports_swd: true
+    supports_jtag: false
+    interface_hint: "stlink-v3"
+  - vid: "0483"
+    pid: "3754"
+    vendor: "ST-Link"
+    name: "ST-Link V3 MINIE"
+    supports_swd: true
+    supports_jtag: false
+    interface_hint: "stlink-v3"
+  - vid: "0D28"
+    pid: "0204"
+    vendor: "DAP-Link / CMSIS-DAP"
+    name: "ARM DAPLink / CMSIS-DAP"
+    supports_swd: true
+    supports_jtag: true
+    jtag_uncertain: true
+    interface_hint: "cmsis-dap"
+  - vid: "C251"
+    pid: "F001"
+    vendor: "DAP-Link / CMSIS-DAP"
+    name: "Keil CMSIS-DAP"
+    supports_swd: true
+    supports_jtag: true
+    jtag_uncertain: true
+    interface_hint: "cmsis-dap"
+  - vid: "C251"
+    pid: "F002"
+    vendor: "DAP-Link / CMSIS-DAP"
+    name: "Keil CMSIS-DAP v2"
+    supports_swd: true
+    supports_jtag: true
+    jtag_uncertain: true
+    interface_hint: "cmsis-dap-v2"
+  - vid: "2E8A"
+    pid: "000C"
+    vendor: "DAP-Link / CMSIS-DAP"
+    name: "Raspberry Pi Debug Probe (CMSIS-DAP)"
+    supports_swd: true
+    supports_jtag: false
+    interface_hint: "cmsis-dap-v2"
+  - vid: "1A86"
+    pid: "8010"
+    vendor: "DAP-Link / CMSIS-DAP"
+    name: "WCH-Link / CMSIS-DAP 模式"
+    supports_swd: true
+    supports_jtag: false
+    interface_hint: "cmsis-dap"
+  - vid: "1A86"
+    pid: "8012"
+    vendor: "DAP-Link / CMSIS-DAP"
+    name: "WCH-LinkE (DAP 模式)"
+    supports_swd: true
+    supports_jtag: false
+    interface_hint: "cmsis-dap"
+  - vid: "0403"
+    pid: "6010"
+    vendor: "FT2232 / FTDI JTAG"
+    name: "FT2232H / FT2232D 双通道 JTAG 调试器（先楫 HPM 常用）"
+    supports_swd: false
+    supports_jtag: true
+    interface_hint: "ft2232"
+  - vid: "0403"
+    pid: "6011"
+    vendor: "FT2232 / FTDI JTAG"
+    name: "FT4232H JTAG 调试器"
+    supports_swd: false
+    supports_jtag: true
+    interface_hint: "ft2232"
+  - vid: "0403"
+    pid: "6014"
+    vendor: "FT2232 / FTDI JTAG"
+    name: "FT232H JTAG 调试器"
+    supports_swd: false
+    supports_jtag: true
+    interface_hint: "ft232"
+  - vid: "1366"
+    pid: "*"
+    vendor: "J-Link"
+    name: "SEGGER J-Link"
+    supports_swd: true
+    supports_jtag: true
+    interface_hint: "jlink"
+
+log_rules:
+  # ==================== USB / 驱动 / 调试器通信类 ====================
+  - id: LOG_USB_LIBUSB_NOT_SUPPORTED
+    title: "USB 驱动与 libusb/OpenOCD 不兼容 (LIBUSB_ERROR_NOT_SUPPORTED)"
+    domain: "USB调试器与驱动"
+    severity: "FAIL"
+    priority: 10
+    applies_to: ["all"]
+    category_tag: "driver_mismatch"
+    patterns:
+      - "LIBUSB_ERROR_NOT_SUPPORTED"
+      - "libusb_open\\(\\) failed with LIBUSB_ERROR_NOT_SUPPORTED"
+    summary: "OpenOCD 通过 libusb 打开调试器失败，通常是该 USB 接口当前绑定了厂商私有驱动（如 STTub30 / FTDI D2XX）而非 WinUSB。"
+    fixes:
+      - "若使用 FT2232 烧录 HPM6750：用 Zadig 将 Dual RS232-HS (Interface 0) 的驱动替换为 WinUSB（保留 Interface 1 作串口）。"
+      - "若使用 ST-Link：OpenOCD 请优先使用 interface/stlink.cfg（新版 ST-Link V2-1/V3 官方驱动 STSW-LINK009 本身已带 WinUSB 接口）；若仍报此错，检查是否被旧驱动覆盖。"
+      - "注意：若将 ST-Link 强行刷为纯 WinUSB，可能导致 Keil MDK 无法识别 ST-Link。"
+
+  - id: LOG_USB_ACCESS_DENIED
+    title: "调试器被其他程序独占占用或无访问权限 (LIBUSB_ERROR_ACCESS)"
+    domain: "进程与端口占用"
+    severity: "FAIL"
+    priority: 11
+    applies_to: ["all"]
+    category_tag: "device_busy"
+    patterns:
+      - "LIBUSB_ERROR_ACCESS"
+      - "LIBUSB_ERROR_BUSY"
+      - "Unable to open CMSIS-DAP device"
+      - "Cannot open ST-LINK"
+      - "ST-LINK USB communication error"
+    summary: "调试器 USB 接口正被另一个进程占用（常见：僵尸 openocd.exe、未退出的 Keil Debug 会话、STM32CubeProgrammer 未点 Disconnect）。"
+    fixes:
+      - "检查本工具「进程与端口占用」面板，结束残留的 openocd.exe / UV4.exe / STM32_Programmer_CLI.exe。"
+      - "在 Keil 中确认已退出 Debug 模式（Ctrl+F5），或在 CubeProgrammer 中点击 Disconnect。"
+      - "如仍占用，拔插调试器 USB 线重置接口状态。"
+
+  - id: LOG_PORT_IN_USE
+    title: "OpenOCD 调试端口 (3333/4444/6666) 已被占用"
+    domain: "进程与端口占用"
+    severity: "FAIL"
+    priority: 12
+    applies_to: ["all"]
+    category_tag: "port_busy"
+    patterns:
+      - "Address already in use"
+      - "couldn't bind gdb to socket"
+      - "couldn't bind telnet to socket"
+    summary: "上一次启动的 OpenOCD 或 GDB Server 进程未退出，仍然占着 3333/4444/6666 端口。"
+    fixes:
+      - "在任务管理器或终端执行清理命令结束旧的 openocd.exe 进程后重试。"
+    commands:
+      - "taskkill /F /IM openocd.exe"
+
+  - id: LOG_OPENOCD_OPEN_FAILED_STLINK
+    title: "OpenOCD 未找到 ST-Link 设备"
+    domain: "USB调试器与驱动"
+    severity: "FAIL"
+    priority: 13
+    applies_to: ["stm32"]
+    category_tag: "probe_not_found_stlink"
+    patterns:
+      - "open failed.*stlink"
+      - "stlink.*open failed"
+      - "No ST-LINK detected"
+      - "ST-LINK.*not found"
+    summary: "烧录配置要求使用 ST-Link，但主机未能打开任何 ST-Link 设备（可能未插、插了 DAP-Link、驱动异常或 USB 线仅充电）。"
+    fixes:
+      - "核对实际插的是 ST-Link 还是 DAP-Link：若插的是 DAP-Link，把 OpenOCD 配置改为 interface/cmsis-dap.cfg，或在 Keil 中切换为 CMSIS-DAP Debugger。"
+      - "检查设备管理器中 ST-Link 是否有黄色感叹号，必要时安装 STSW-LINK009 驱动。"
+      - "更换带数据线的 USB 线，避免使用仅供电线或接触不良的扩展坞。"
+
+  - id: LOG_OPENOCD_OPEN_FAILED_DAP
+    title: "OpenOCD 未找到 CMSIS-DAP / DAP-Link 设备"
+    domain: "USB调试器与驱动"
+    severity: "FAIL"
+    priority: 13
+    applies_to: ["all"]
+    category_tag: "probe_not_found_dap"
+    patterns:
+      - "unable to find a matching CMSIS-DAP device"
+      - "No CMSIS-DAP device found"
+      - "Error: CMSIS-DAP.*not found"
+    summary: "配置要求使用 CMSIS-DAP/DAP-Link，但系统未枚举到匹配设备，或 CMSIS-DAP v2 需要 WinUSB/新版 OpenOCD 支持。"
+    fixes:
+      - "核对当前插的是不是 ST-Link 或 FT2232：若为 ST-Link，配置应改为 interface/stlink.cfg（仅 STM32）。"
+      - "检查 OpenOCD 版本是否支持 CMSIS-DAP v2（WinUSB Bulk），老版 OpenOCD 仅支持 v1 (HID)。"
+      - "若使用带切换模式的 WCH-Link，确认当前处于 DAP 模式而非 WCH-LinkRV 私有模式。"
+
+  - id: LOG_OPENOCD_FTDI_NOT_FOUND
+    title: "OpenOCD 未找到 FTDI / FT2232 JTAG 调试器"
+    domain: "USB调试器与驱动"
+    severity: "FAIL"
+    priority: 13
+    applies_to: ["hpm", "all"]
+    category_tag: "probe_not_found_ftdi"
+    patterns:
+      - "no device found.*ftdi"
+      - "unable to open ftdi device"
+      - "libusb_open\\(\\) failed.*ftdi"
+      - "ftdi.*no device found"
+    summary: "先楫 HPM6750 常用的 FT2232 调试器未找到或 Interface 0 未绑定 WinUSB 驱动。"
+    fixes:
+      - "确认 HPM 开发板/FT2232 调试器的 JTAG USB 口已连接电脑。"
+      - "使用 Zadig 检查 Dual RS232-HS (Interface 0) 驱动是否为 WinUSB。"
+      - "若你实际用的是 DAP-Link 烧录 HPM6750，请把 OpenOCD 探针脚本从 probes/ft2232.cfg 换为 probes/cmsis_dap.cfg（且确认 DAP-Link 引出了完整 JTAG 线）。"
+
+  - id: LOG_STLINK_FIRMWARE_OLD
+    title: "ST-Link 固件版本过旧"
+    domain: "USB调试器与驱动"
+    severity: "FAIL"
+    priority: 14
+    applies_to: ["stm32"]
+    category_tag: "stlink_old_fw"
+    patterns:
+      - "ST-LINK firmware upgrade required"
+      - "old ST-LINK firmware"
+      - "STLinkUpgrade"
+      - "Firmware version is too old"
+    summary: "当前 ST-Link 内部固件版本低于新版 Keil / CubeProgrammer / OpenOCD 的最低要求。"
+    fixes:
+      - "打开 STM32CubeProgrammer -> Firmware upgrade，或运行 Keil 目录下的 STLinkUpgrade.exe 升级 ST-Link 固件。"
+
+  # ==================== OpenOCD 脚本与配置类 ====================
+  - id: LOG_OPENOCD_CANT_FIND_SCRIPT
+    title: "OpenOCD 找不到指定的 .cfg 脚本文件"
+    domain: "工具链与OpenOCD"
+    severity: "FAIL"
+    priority: 15
+    applies_to: ["all"]
+    category_tag: "missing_cfg"
+    patterns:
+      - "Can't find .*\\.cfg"
+      - "couldn't read file \".*\\.cfg\""
+      - "Error: Can't find target/"
+      - "Error: Can't find interface/"
+      - "Error: Can't find probes/"
+      - "Error: Can't find soc/"
+    summary: "OpenOCD 搜索路径下不存在所引用的 cfg 文件。在同时开发 STM32 和 HPM6750 的电脑上，最常见原因是 PATH 里排在最前面的 OpenOCD 变体错了！"
+    fixes:
+      - "烧录 STM32 时：确认调用的是包含 scripts/target/stm32*.cfg 的标准 OpenOCD，而不是先楫 sdk_env 里裁剪掉 target/ 的 OpenOCD！"
+      - "烧录 HPM6750 时：确认通过 -s <HPM_SDK_BASE>/boards/openocd 指定了先楫脚本目录，且调用的是先楫定制版 OpenOCD。"
+      - "检查命令行路径中是否含中文或未加引号的空格。"
+
+  - id: LOG_OPENOCD_UNSUPPORTED_TRANSPORT_HPM
+    title: "传输协议错误：HPM6750 仅支持 JTAG，不支持 SWD"
+    domain: "工程与烧录配置"
+    severity: "FAIL"
+    priority: 14
+    applies_to: ["hpm", "all"]
+    category_tag: "transport_mismatch"
+    patterns:
+      - "transport 'swd' is not supported"
+      - "Target does not support SWD"
+      - "SWD is not supported"
+      - "jtag.*not supported by.*stlink"
+      - "selected transport 'jtag' is not supported"
+    summary: "调试器/配置选用的传输协议（SWD vs JTAG）与目标芯片不匹配。STM32 常规使用 SWD；先楫 HPM6750 为 RISC-V 架构，仅支持 JTAG。"
+    fixes:
+      - "烧录 HPM6750：必须使用 JTAG（transport select jtag），使用 FT2232 或引出了 TMS/TCK/TDI/TDO 完整 JTAG 引脚的 DAP-Link；ST-Link 不可烧录 HPM6750。"
+      - "烧录 STM32：请使用 transport select swd（Keil 中 Port 选 SW）。"
+
+  - id: LOG_OPENOCD_INVALID_COMMAND
+    title: "OpenOCD 脚本语法/版本不兼容（命令未识别）"
+    domain: "工具链与OpenOCD"
+    severity: "FAIL"
+    priority: 16
+    applies_to: ["all"]
+    category_tag: "openocd_version_mismatch"
+    patterns:
+      - "invalid command name \"adapter"
+      - "invalid command name \"cmsis_dap"
+      - "invalid command name \"riscv"
+      - "invalid command name \"hpm"
+      - "DEPRECATED! use 'adapter speed'"
+    summary: "当前调用的 OpenOCD 版本与 .cfg 脚本语法不匹配（例如 0.10 老版不认新版 adapter speed，或上游普通 OpenOCD 不认先楫定制 RISC-V/XPI 命令）。"
+    fixes:
+      - "STM32：升级至 OpenOCD 0.12.x 标准版，或将旧版 adapter_khz 替换为 adapter speed。"
+      - "HPM6750：必须使用先楫 sdk_env/tools/openocd 提供的定制 OpenOCD，切勿使用普通 ARM OpenOCD。"
+
+  - id: LOG_OPENOCD_FILE_NOT_FOUND
+    title: "烧录命令指定的固件文件 (.elf/.hex/.bin) 不存在或路径编码错误"
+    domain: "编译产物与镜像"
+    severity: "FAIL"
+    priority: 15
+    applies_to: ["all"]
+    category_tag: "firmware_missing"
+    patterns:
+      - "couldn't open .*\\.(elf|hex|bin|axf)"
+      - "No such file or directory.*\\.(elf|hex|bin|axf)"
+      - "Error: couldn't open"
+      - "auto_probe failed.*No such file"
+      - "File not found:.*\\.axf"
+    summary: "烧录器找不到目标固件文件：可能是编译本身未通过没产出文件、构建目录配置错（build/Debug vs cmake-build-debug），或路径含中文/空格/未转义反斜杠。"
+    fixes:
+      - "先确认编译已 0 Error 生成了 .elf/.axf/.hex 文件。"
+      - "在 OpenOCD 命令中统一使用正斜杠 `/`（如 `build/app.elf`），不要用未转义的 Windows 反斜杠 `\\`。"
+      - "把工程移到纯英文无空格路径下（如 `E:/Projects/...`）。"
+
+  - id: LOG_BIN_MISSING_OFFSET
+    title: "烧录 .bin 文件缺少起始 Flash 基址"
+    domain: "编译产物与镜像"
+    severity: "FAIL"
+    priority: 16
+    applies_to: ["all"]
+    category_tag: "bin_offset"
+    patterns:
+      - "No flash at address 0x00000000"
+      - "auto_erase.*0x00000000"
+      - "image.*0x00000000.*not in flash"
+    summary: ".bin 原始镜像不包含地址信息，传给 OpenOCD `program xxx.bin` 时若漏写基址会默认往 0x00000000 写，导致报错。"
+    fixes:
+      - "推荐直接烧录 `.elf` 或 `.hex`（自带准确段地址）。"
+      - "若必须烧 `.bin`：STM32 请写 `program app.bin verify reset exit 0x08000000`；HPM6750 XPI Flash 请写 `0x80000000`。"
+
+  # ==================== 目标芯片连接 / 保护 / Flash 类 ====================
+  - id: LOG_SWD_INIT_FAILED
+    title: "无法连接到目标芯片 (SWD/Target init mode failed)"
+    domain: "芯片状态与物理连接"
+    severity: "FAIL"
+    priority: 20
+    applies_to: ["stm32"]
+    category_tag: "target_connect_fail"
+    patterns:
+      - "init mode failed \\(unable to connect to the target\\)"
+      - "Error: Error connecting DP"
+      - "SWD DPIDR.*failed"
+      - "No target connected"
+      - "Could not connect to target"
+      - "Target not found"
+    summary: "调试器与目标 STM32 之间未建立 SWD 通信。常见原因：SWD 接线/共地/供电问题、CubeMX 未开启 Debug Serial Wire 导致引脚被复用、芯片进低功耗、或没接 NRST 线却启用了 srst_only。"
+    fixes:
+      - "先核实本工具的 USB、进程与配置审计结果（排除选错调试器或配错 reset_config）。"
+      - "检查板子 3.3V 供电、GND 共地及 SWDIO/SWCLK 是否接反。"
+      - "若之前成功烧过一次之后再也连不上：大概率是代码关闭了 SWD（CubeMX 中 SYS->Debug 选了 No Debug）或 H7 供电配错（LDO/SMPS）。请按住复位键不放点烧录，或将 BOOT0 拉高至 3.3V 上电后擦除。"
+      - "将 SWD 频率降至 400kHz~1000kHz 再试。"
+
+  - id: LOG_TARGET_VOLTAGE_LOW
+    title: "目标板供电异常或电压过低 (Vtarget = 0V)"
+    domain: "芯片状态与物理连接"
+    severity: "FAIL"
+    priority: 12
+    applies_to: ["all"]
+    category_tag: "target_voltage_low"
+    patterns:
+      - "Target voltage too low"
+      - "target voltage.*0\\.0[0-9]*\\s*V"
+      - "Vtarget.*0\\.0"
+      - "Target not powered"
+      - "Voltage.*below"
+    summary: "调试器 VREF 引脚实测目标板电压过低或为 0V。"
+    fixes:
+      - "检查目标板电源开关、电池/稳压输出，用万用表测量 MCU 3.3V 与 GND 电压。"
+      - "确认调试器的 VREF/VTref（3.3V 参考脚）已接到目标板 3.3V 轨。"
+
+  - id: LOG_UNEXPECTED_IDCODE
+    title: "目标芯片 IDCODE 与工程配置不匹配（插错板子或选错芯片 cfg）"
+    domain: "工程与烧录配置"
+    severity: "FAIL"
+    priority: 14
+    applies_to: ["all"]
+    category_tag: "idcode_mismatch"
+    patterns:
+      - "UNEXPECTED idcode"
+      - "expected 1 of .* idcode"
+      - "JTAG scan chain interrogation failed: all ones"
+      - "JTAG scan chain interrogation failed: all zeroes"
+      - "Invalid ACK"
+      - "Cortex-M.*mismatch"
+    summary: "读回的芯片 IDCODE 与 OpenOCD target 脚本期望值不一致（或 JTAG 链全 1/全 0 表示 JTAG 线断开/未上电/接反）。"
+    fixes:
+      - "若报 UNEXPECTED idcode 且有具体非全 0/全 F 数值：核对插的板子是不是对应型号（如 F103 vs F407 vs H723，或 HPM6750 核配置错）。"
+      - "若 JTAG 链报 `all ones` 或 `all zeroes`（HPM6750 高发）：检查目标板是否上电、TMS/TCK/TDI/TDO/GND 五线是否插牢或接反、是否误用了 4 线 SWD 线接 JTAG 口。"
+
+  - id: LOG_HPM_XPI_FLASH_FAIL
+    title: "HPM6750 外部 XPI NOR Flash 擦写或初始化失败"
+    domain: "芯片状态与物理连接"
+    severity: "FAIL"
+    priority: 16
+    applies_to: ["hpm"]
+    category_tag: "hpm_flash_fail"
+    patterns:
+      - "Failed to probe.*flash"
+      - "hpm_xpi.*fail"
+      - "flash bank.*xpi.*error"
+      - "Error writing.*0x8000"
+      - "JTAG.*polling.*failed"
+      - "Examining hpm6750.*failed"
+    summary: "HPM6750 片外 XPI NOR Flash 烧录或内核接管失败。常见原因：板载 BOOT0/BOOT1 拨码处于 ISP/错误模式、单核/双核 cfg 选错、JTAG 频率过高或 XPI Flash 型号/供电异常。"
+    fixes:
+      - "核对开发板 BOOT0/BOOT1 启动拨码（常规 XPI NOR Flash 启动为 BOOT0=0, BOOT1=0；若原固件跑飞锁死，可切至 ISP 模式 BOOT0=0, BOOT1=1 后重新用 OpenOCD 连接）。"
+      - "确认 OpenOCD 使用的是 `soc/hpm6750-single-core.cfg` 还是 `hpm6750-dual-core.cfg`，并包含 `boards/hpm6750evk*.cfg`（含 XPI Flash bank 定义）。"
+      - "降低 JTAG 速度（如 `adapter speed 1000`）重试。"
+
+  - id: LOG_SRST_TIMEOUT
+    title: "硬件复位 (SRST/NRST) 超时：可能未接 NRST 线却启用了 srst_only"
+    domain: "工程与烧录配置"
+    severity: "FAIL"
+    priority: 17
+    applies_to: ["all"]
+    category_tag: "reset_config_mismatch"
+    patterns:
+      - "timed out while waiting for target halted"
+      - "SRST error"
+      - "reset_config.*srst"
+      - "Halt timed out"
+    summary: "烧录器等待芯片复位停机超时，常见于只接了 4 线 SWD（未接 NRST 线）但 OpenOCD 配了 `reset_config srst_only`，或 NRST 引脚被外部电路拉死。"
+    fixes:
+      - "若未接 NRST 线：将 OpenOCD 的 `reset_config` 改为 `reset_config none separate`（软件 SYSRESETREQ 复位）。"
+      - "若芯片程序锁死了 SWD：接上 NRST 线并使用 `reset_config srst_only connect_assert_srst`，或手动按住复位键点烧录。"
+
+  - id: LOG_FLASH_PROTECTED
+    title: "芯片已开启读保护 (RDP) 或写保护 (WRP)"
+    domain: "芯片状态与物理连接"
+    severity: "FAIL"
+    priority: 15
+    applies_to: ["stm32"]
+    category_tag: "flash_protected"
+    patterns:
+      - "Target is write protected"
+      - "device is protected"
+      - "flash.*protected"
+      - "Error erasing flash with vFlashErase"
+      - "RDP.*active"
+      - "Readout protection"
+      - "WRPERR"
+    summary: "目标 STM32 的 Option Bytes 开启了读保护（RDP Level 1）或扇区写保护（WRP），Flash 拒绝擦写。"
+    fixes:
+      - "注意：解除 RDP Level 1 会触发芯片硬件自动全片擦除（Mass Erase），请先确认不需要保留板内数据。"
+      - "使用 STM32CubeProgrammer -> Option Bytes -> Read Out Protection 将 RDP 从 BB 改为 AA 并 Apply。"
+      - "或用 OpenOCD 执行解除命令（显式确认后再跑）：`stm32f4x unlock 0`（F1 用 `stm32f1x unlock 0`）。"
+
+  - id: LOG_FLASH_VERIFY_MISMATCH
+    title: "Flash 校验不一致 (Contents mismatch / Verify failed)"
+    domain: "工程与烧录配置"
+    severity: "FAIL"
+    priority: 18
+    applies_to: ["all"]
+    category_tag: "verify_mismatch"
+    patterns:
+      - "Contents mismatch at:"
+      - "checksum mismatch"
+      - "Verify failed"
+      - "diff .* address 0x"
+    summary: "写入 Flash 后回读数据与镜像不符：常见于 Flash 容量/算法选错、烧录地址越界、SWD/JTAG 速率过高引起干扰、或电源纹波过大。"
+    fixes:
+      - "核对 Keil Flash Download 算法容量或链接脚本 `.ld` 中 Flash 长度是否超出实际芯片容量。"
+      - "降低 SWD/JTAG 时钟频率（如降至 1MHz）并缩短杜邦线长度。"
+      - "检查板子 3.3V 供电是否稳定（电机驱动或大负载共电时易掉压导致写 Flash 出错）。"
+
+  # ==================== Keil MDK 专属报错类 ====================
+  - id: LOG_KEIL_NO_FLASH_ALGO
+    title: "Keil 缺少 Flash 烧录算法 (No Algorithm found)"
+    domain: "工程与烧录配置"
+    severity: "FAIL"
+    priority: 13
+    applies_to: ["stm32"]
+    category_tag: "keil_no_algo"
+    patterns:
+      - "No Algorithm found for:"
+      - "Cannot Load Flash Programming Algorithm"
+      - "Insufficient RAM for Flash Algorithms"
+    summary: "Keil 未配置对应地址区间的 Flash Programming Algorithm，或 DFP Pack 缺失，或算法 RAM 区间配置错误（STM32H7 常见）。"
+    fixes:
+      - "打开 Options for Target -> Debug -> Settings -> Flash Download -> Add，添加与当前芯片匹配的片内 Flash 算法。"
+      - "若提示 Insufficient RAM / H7 报 Cannot Load：将 RAM for Algorithm 的 Start 设为 `0x20000000`（DTCM）或 `0x24000000`（AXI SRAM），Size 设为 `0x10000`。"
+      - "若算法列表为空：确认已安装对应芯片的 `Keil.STM32xx_DFP` Pack 包。"
+
+  - id: LOG_KEIL_FLASH_DOWNLOAD_FAILED
+    title: "Keil 通用烧录失败 (Flash Download failed)"
+    domain: "工程与烧录配置"
+    severity: "FAIL"
+    priority: 22
+    applies_to: ["stm32"]
+    category_tag: "keil_generic_flash_fail"
+    patterns:
+      - "Error: Flash Download failed"
+      - "Flash Download failed - \"Cortex-M"
+    summary: "Keil 汇总性烧录失败提示，真正根因通常在它上面 1~5 行的具体报错（如 No Algorithm、Contents mismatch、No target connected、芯片锁死或算法错配）。"
+    fixes:
+      - "重点查看本条报错上方紧邻的详细行（若日志只贴了这一行，请贴完整 Build Output）。"
+      - "对照本工具的工程静态审计与 USB 探针结果排查：Flash 算法、IROM 起始地址、调试器类型、SWD 连接与读保护。"
+
+  - id: LOG_KEIL_MISSING_AC5
+    title: "Keil 缺少 ARM Compiler V5 (armcc)"
+    domain: "工具链与OpenOCD"
+    severity: "FAIL"
+    priority: 14
+    applies_to: ["stm32"]
+    category_tag: "keil_missing_ac5"
+    patterns:
+      - "Target uses ARM-Compiler 'Default Compiler Version 5' which is not available"
+      - "ARM Compiler 'V5\\..*' is not available"
+    summary: "Keil MDK 5.37 及以上版本默认不再内置 Compiler V5，老工程直接编译失败导致无法生成 .axf，进而无法烧录。"
+    fixes:
+      - "方案 1：单独下载 ARM Compiler 5.06 安装至 `<Keil目录>/ARM/ARMCC` 并在 Manage Project Items -> Folders/Extensions 中注册。"
+      - "方案 2：将工程迁移至 ARM Compiler Version 6（注意勾选 C99/GNU 扩展并修正少量 AC5 汇编语法）。"
+
+  - id: LOG_KEIL_32KB_LIMIT
+    title: "Keil 未激活授权，触发 32KB 代码体积上限 (L6050U)"
+    domain: "工具链与OpenOCD"
+    severity: "FAIL"
+    priority: 14
+    applies_to: ["stm32"]
+    category_tag: "keil_license_limit"
+    patterns:
+      - "L6050U:.*exceeds the maximum allowed"
+      - "maximum allowed for this version of the linker"
+    summary: "Keil 处于未激活的 MDK-Lite 评估模式，链接体积超过 32KB 后中断构建，不产出 `.axf` 文件。"
+    fixes:
+      - "申请 Keil MDK Community Edition（非商用/高校学习免费无 32KB 限制）或战队正规教育授权。"
+      - "或切换至 CMake + arm-none-eabi-gcc + OpenOCD 开源免费工具链。"
+
+  - id: LOG_KEIL_MISSING_PACK
+    title: "Keil 缺少芯片支持包 (Device Family Pack)"
+    domain: "工具链与OpenOCD"
+    severity: "FAIL"
+    priority: 14
+    applies_to: ["stm32"]
+    category_tag: "keil_missing_pack"
+    patterns:
+      - "Pack.*is not installed"
+      - "Device not found.*STM32"
+      - "Error instantiating RTE components"
+    summary: "本机 Keil 未安装工程所需的 STM32xx_DFP 支持包，导致找不到器件头文件与 Flash 烧录算法。"
+    fixes:
+      - "打开 Keil Pack Installer 或下载对应离线 `.pack` 双击安装到 Keil 的 `RTEPATH` 目录。"
+
+  # ==================== 编译与链接阻断烧录类 ====================
+  - id: LOG_LINKER_FLASH_OVERFLOW
+    title: "固件体积超出芯片 Flash/RAM 容量 (region overflowed)"
+    domain: "编译产物与镜像"
+    severity: "FAIL"
+    priority: 14
+    applies_to: ["all"]
+    category_tag: "flash_overflow"
+    patterns:
+      - "region [`'\"]?FLASH[`'\"]? overflowed"
+      - "region [`'\"]?ILM[`'\"]? overflowed"
+      - "region [`'\"]?XPI0[`'\"]? overflowed"
+      - "region [`'\"]?RAM[`'\"]? overflowed"
+      - "L6406E: No space in execution regions"
+    summary: "链接阶段溢出，未生成合法可执行镜像，导致后续烧录失败或烧入旧固件。"
+    fixes:
+      - "检查链接脚本 `.ld` / `.sct` 里的 Flash/RAM 容量定义是否小于实际芯片（例如 F103C8 64KB 选错、或 HPM6750 放到 ILM 而不是 XPI Flash）。"
+      - "开启编译器优化 `-Os` / `-O2` 并检查是否误链接了大数组或浮点 `printf`。"
+
+  - id: LOG_CMAKE_TOOLCHAIN_NOT_FOUND
+    title: "CMake 找不到交叉编译器或 Ninja/Make"
+    domain: "工具链与OpenOCD"
+    severity: "FAIL"
+    priority: 15
+    applies_to: ["all"]
+    category_tag: "cmake_toolchain_missing"
+    patterns:
+      - "CMAKE_C_COMPILER not set"
+      - "arm-none-eabi-gcc.*not found"
+      - "riscv32-unknown-elf-gcc.*not found"
+      - "CMake was unable to find a build program corresponding to \"Ninja\""
+      - "HPM_SDK_BASE.*not set"
+    summary: "CMake 配置阶段找不到交叉编译器、构建工具或 HPM_SDK_BASE 环境变量，未能产出烧录固件。"
+    fixes:
+      - "将对应工具链 `bin` 目录加入系统 PATH，或修正 `CMakePresets.json` / `toolchain.cmake` 中写死的队友本机路径。"
+      - "HPM6750 工程需设置环境变量 `HPM_SDK_BASE` 指向 `sdk_env/hpm_sdk`，并使用 `sdk_env/toolchains/.../bin` 中的 RISC-V GCC。"
