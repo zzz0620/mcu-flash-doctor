@@ -303,22 +303,26 @@ def _check_usb_and_drivers(
                     priority=28,
                 )
             )
-        # ST-Link 驱动与 Keil/OpenOCD 互踩检测
+        # ST-Link 驱动与 Keil 冲突检测：
+        # Win10/11 上 ST 官方新版 STSW-LINK009 驱动本身就是 driver_desc="STM32 STLink" + WINUSB，Keil/OpenOCD 全兼容，绝不误报！
+        # 仅当被 Zadig 改刷成非官方通用驱动描述时才提示可能与 Keil 冲突。
         for d in swd_devs:
             if d.vendor == ProbeVendor.STLINK:
                 svc_l = d.service.lower()
-                if proj_kind == ProjectKind.KEIL_STM32 and "winusb" in svc_l and d.pid == "3748":
+                desc_l = d.driver_desc.lower()
+                is_official_winusb = "stm32 stlink" in desc_l or "stmicroelectronics" in desc_l
+                if proj_kind == ProjectKind.KEIL_STM32 and "winusb" in svc_l and d.pid == "3748" and not is_official_winusb:
                     items.append(
                         DiagnosticItem(
                             rule_id="USB_STLINK_WINUSB_CONFLICT_KEIL",
                             domain=DiagnosticDomain.USB_DRIVER,
                             status=CheckStatus.WARN,
                             confidence=ConfidenceLevel.VERIFIED_FACT,
-                            title="ST-Link V2 当前绑定了 WinUSB，可能与 Keil MDK 冲突",
-                            summary="ST-Link V2 若曾被 Zadig 改刷为纯 WinUSB，Keil MDK（依赖 STTub30）经常报 `No ST-LINK detected`。",
-                            evidence=[f"设备: {d.name} (VID:{d.vid} PID:{d.pid})", f"当前驱动服务: {d.service}"],
+                            title="ST-Link V2 当前绑定了非官方通用 WinUSB，可能与 Keil MDK 冲突",
+                            summary="该 ST-Link V2 疑似被 Zadig 改刷为非官方通用 WinUSB，Keil MDK 可能报 `No ST-LINK detected`。",
+                            evidence=[f"设备: {d.name} (VID:{d.vid} PID:{d.pid})", f"驱动描述: {d.driver_desc} | 服务: {d.service}"],
                             fixes=[
-                                "若需同时兼容 Keil 与新版 OpenOCD，建议在设备管理器卸载该设备驱动并重新安装官方 STSW-LINK009 驱动。",
+                                "若 Keil 无法识别该 ST-Link，请在设备管理器卸载驱动并安装 ST 官方 STSW-LINK009 驱动（兼容 Keil 与 OpenOCD）。",
                             ],
                             priority=24,
                         )
@@ -1590,6 +1594,8 @@ def _check_hardware_probe(
             )
         else:
             # 严格遵守反虚假检测铁律：明确标为 UNKNOWN + BOUNDARY_HINT，列出物理排查清单
+            volt_ok = (hw.target_voltage_v is not None and hw.target_voltage_v >= 2.5)
+            volt_note = f"、目标板供电 ({hw.target_voltage_v:.2f} V)" if volt_ok else ""
             checklist = (
                 [
                     "1. 用万用表测目标板 3.3V 与 GND，确认芯片确实已供电且无短路。",
@@ -1598,13 +1604,28 @@ def _check_hardware_probe(
                     "4. 缩短调试杜邦线长度（建议 < 15cm），避免与大电流电机线并行。",
                 ]
                 if hw.protocol_used == "JTAG"
-                else [
-                    "1. 用万用表测目标板 MCU 的 3.3V 与 GND，确认已供电且共地（GND 必须与调试器相连）。",
-                    "2. 检查 SWDIO 与 SWCLK 是否接反、虚焊或杜邦线内部断芯（换一组线交叉验证）。",
-                    "3. 若未接第 5 根 NRST 线，手动按住板子复位键不放点烧录，或将 BOOT0 拉高至 3.3V 上电后再连（可排除固件关 SWD / H7 供电锁死）。",
-                    "4. 检查 NRST 引脚电压是否被外部复位电路/按键持续拉低为 0V。",
-                    "5. 换一块已知正常的开发板交叉验证调试器本体是否损坏。",
-                ]
+                else (
+                    [
+                        "1. 已排除电源问题（实测 3.3V 正常）：重点检查芯片是否被旧代码锁死 SWD（注意很多金属壳 ST-Link V2 的 RST 脚是 STM8 SWIM_RST 无法复位 STM32），请将 BOOT0=1、BOOT1=0 并「断电重新上电」后在 Tab 6 取消勾选 NRST 执行擦除。",
+                        "2. 核对 SWDIO 与 SWCLK 是否接反、松动或杜邦线断芯（对调两线测试不会烧板）。",
+                        "3. 检查板子 NRST/RES 脚是否被外部电路或复位键卡死在 0V，及芯片 VCAP 电压是否正常（F4 约 1.2V）。",
+                        "4. 换一块已知好板交叉验证调试器本体，若好板正常则高度疑似本板芯片虚焊/击穿或误锁 RDP Level 2。",
+                    ]
+                    if volt_ok
+                    else [
+                        "1. 用万用表测目标板 MCU 的 3.3V 与 GND，确认已供电且共地（GND 必须与调试器相连）。",
+                        "2. 检查 SWDIO 与 SWCLK 是否接反、虚焊或杜邦线内部断芯（换一组线交叉验证）。",
+                        "3. 若未接 NRST 线或 ST-Link RST 脚无效，将 BOOT0 拉高至 3.3V（BOOT1=0）断电重上电后再连，可排除固件关 SWD / H7 供电锁死。",
+                        "4. 检查 NRST 引脚电压是否被外部复位电路/按键持续拉低为 0V。",
+                        "5. 换一块已知正常的开发板交叉验证调试器本体是否损坏。",
+                    ]
+                )
+            )
+            ev_lines = []
+            if hw.target_voltage_v is not None:
+                ev_lines.append(f"实测目标板电压: {hw.target_voltage_v:.2f} V")
+            ev_lines.extend(
+                [line.strip() for line in hw.raw_output.splitlines() if "error" in line.lower() or "warn" in line.lower()][:5]
             )
             items.append(
                 DiagnosticItem(
@@ -1612,13 +1633,14 @@ def _check_hardware_probe(
                     domain=DiagnosticDomain.TARGET_CHIP,
                     status=CheckStatus.UNKNOWN,
                     confidence=ConfidenceLevel.BOUNDARY_HINT,
-                    title=f"主机与调试器已打开，但目标芯片无 {hw.protocol_used} 电气响应（物理边界待排查）",
+                    title=f"主机、调试器{volt_note}均正常，但目标芯片无 {hw.protocol_used} 电气响应",
                     summary=(
-                        "软硬件边界说明：OpenOCD 已成功打开调试器，但低速与复位模式下目标侧均无应答。"
-                        "软件无法进一步精确区分「未供电 / 线接反 / 虚焊断线 / 未接 NRST 且固件锁 SWD / 芯片损坏」，请按下方顺序做物理排查。"
+                        f"已尝试低速普通、Under Reset"
+                        + ("及 ST-Link HLA 兼容" if "st-link" in hw.probe_vendor_used.lower() else "")
+                        + "模式均无 SWD/JTAG ACK。"
+                        + ("目标供电已实证正常，优先排查：固件锁死 SWD 且 BOOT0 未重上电生效 / SWDIO-SWCLK 接反断线 / 芯片损坏或 RDP2。" if volt_ok else "软硬件边界说明：无法仅靠软件区分未供电 / 线接反断线 / 固件锁 SWD / 芯片损坏，请按下方排查。")
                     ),
-                    evidence=[line.strip() for line in hw.raw_output.splitlines() if "error" in line.lower() or "warn" in line.lower()][:6]
-                    or [hw.error_summary],
+                    evidence=ev_lines or [hw.error_summary],
                     fixes=checklist,
                     priority=16,
                 )
@@ -1707,11 +1729,20 @@ def compute_flash_verdict(report: DiagnosisReport) -> FlashVerdict:
     by_id = {i.rule_id: i for i in items}
 
     hw_ok = "HW_PROBE_CONNECT_OK" in by_id
+    hw_executed = bool(report.hw_probe and report.hw_probe.executed)
     proj_selected = bool(report.project and report.project.exists)
+    base_scope = "已实证范围：本机工具链 + USB/驱动 + 进程占口" + (" + 工程静态配置" if proj_selected else "")
     if hw_ok:
-        scope = "已实证范围：本机工具链 + USB/驱动 + 进程占口" + (" + 工程静态配置" if proj_selected else "") + " + 只读硬件探针（板端芯片已响应）"
+        scope = base_scope + " + 只读硬件探针（板端芯片已响应）"
+    elif hw_executed:
+        v_str = (
+            f"实测电压 {report.hw_probe.target_voltage_v:.2f}V，"
+            if (report.hw_probe and report.hw_probe.target_voltage_v is not None)
+            else ""
+        )
+        scope = base_scope + f" + 只读硬件探针（已执行，{v_str}目标芯片未正常响应）"
     else:
-        scope = "已实证范围：本机工具链 + USB/驱动 + 进程占口" + (" + 工程静态配置" if proj_selected else "") + "（板端物理接线未执行硬件探针）"
+        scope = base_scope + "（板端物理接线未执行硬件探针）"
 
     if fails:
         top = fails[0]

@@ -53,8 +53,12 @@ QLineEdit, QComboBox, QPlainTextEdit, QTextEdit {
     color: #E2E8F0;
     border: 1px solid #2C3A4B;
     border-radius: 6px;
-    padding: 6px 8px;
+    padding: 5px 8px;
     selection-background-color: #2563EB;
+}
+
+QLineEdit, QComboBox {
+    min-height: 26px;
 }
 
 QLineEdit:focus, QComboBox:focus, QPlainTextEdit:focus, QTextEdit:focus {

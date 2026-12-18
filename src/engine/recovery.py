@@ -145,6 +145,7 @@ def build_recovery_plan(
     bin_base_addr: str = "",
     use_hw_nrst: bool = True,
     hpm_board_cfg: str = "boards/hpm6750evk2.cfg",
+    stlink_hla_mode: bool = False,
 ) -> RecoveryPlan:
     """构建并前置校验救砖/硬写入计划（含架构/地址防呆闸门、路径穿越与驱动兼容性拦截）。"""
     family = family if isinstance(family, TargetFamily) else TargetFamily(str(family))
@@ -246,7 +247,9 @@ def build_recovery_plan(
 
     if family.is_hpm:
         return _build_hpm_recovery_plan(family, action, env, usb, fw_escaped_path, bin_offset_token, hpm_board_cfg)
-    return _build_stm32_recovery_plan(family, action, env, usb, fw_escaped_path, bin_offset_token, use_hw_nrst)
+    return _build_stm32_recovery_plan(
+        family, action, env, usb, fw_escaped_path, bin_offset_token, use_hw_nrst, stlink_hla_mode
+    )
 
 
 def _build_stm32_recovery_plan(
@@ -257,6 +260,7 @@ def _build_stm32_recovery_plan(
     fw_escaped_path: str,
     bin_offset_token: str,
     use_hw_nrst: bool,
+    stlink_hla_mode: bool = False,
 ) -> RecoveryPlan:
     ocd = _pick_stm32_openocd(env)
     if not ocd:
@@ -284,8 +288,11 @@ def _build_stm32_recovery_plan(
         )
 
     if probe.vendor == ProbeVendor.STLINK:
-        iface_cfg = "interface/stlink.cfg"
-        transport_args: list[str] = []
+        if stlink_hla_mode and (Path(ocd.scripts_dir) / "interface/stlink-hla.cfg").is_file():
+            iface_cfg = "interface/stlink-hla.cfg"
+        else:
+            iface_cfg = "interface/stlink.cfg"
+        transport_args = ["-c", "transport select swd"]
     elif probe.vendor == ProbeVendor.CMSIS_DAP:
         iface_cfg = "interface/cmsis-dap.cfg"
         transport_args = ["-c", "transport select swd"]
@@ -334,6 +341,7 @@ def _build_stm32_recovery_plan(
         "-s", ocd.scripts_dir,
         "-f", iface_cfg,
         *transport_args,
+        "-c", "set CPUTAPID 0",
         "-f", target_cfg,
         "-c", "adapter speed 200",
         "-c", reset_cmd,

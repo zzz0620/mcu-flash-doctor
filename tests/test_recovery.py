@@ -38,7 +38,7 @@ def _mock_env(tmp_path: Path) -> EnvSnapshot:
     stm_scripts = tmp_path / "stm_ocd_scripts"
     (stm_scripts / "interface").mkdir(parents=True)
     (stm_scripts / "target").mkdir(parents=True)
-    for fn in ("cmsis-dap.cfg", "stlink.cfg", "jlink.cfg"):
+    for fn in ("cmsis-dap.cfg", "stlink.cfg", "stlink-hla.cfg", "jlink.cfg"):
         (stm_scripts / "interface" / fn).write_text("# iface", encoding="utf-8")
     for fn in ("stm32f1x.cfg", "stm32f4x.cfg", "stm32g4x.cfg", "stm32h7x.cfg"):
         (stm_scripts / "target" / fn).write_text("# target", encoding="utf-8")
@@ -366,3 +366,55 @@ def test_audit_p0_regressions(tmp_path: Path) -> None:
     )
     assert plan_bundled.ready is True
     assert plan_bundled.openocd_exe == "bundled/openocd/bin/openocd.exe"
+    assert "set CPUTAPID 0" in plan_bundled.command_preview
+
+    # 11. ST-Link Win10/11 官方驱动 (STM32 STLink + WINUSB) 不应误报 Keil 冲突；且支持 stlink_hla_mode
+    usb_official_stlink = UsbSnapshot(
+        probe_ok=True,
+        devices=[
+            UsbDebugDevice(
+                instance_id="USB\\VID_0483&PID_3748\\1",
+                name="ST-Link V2 [STM32 STLink]",
+                vendor=ProbeVendor.STLINK,
+                vid="0483",
+                pid="3748",
+                service="WINUSB",
+                driver_desc="STM32 STLink",
+                problem_code=0,
+                problem_desc="正常",
+                supports_swd=True,
+                supports_jtag=False,
+            )
+        ],
+    )
+    from src.models import HardwareProbeResult
+    hw_fail_with_v = HardwareProbeResult(
+        executed=True,
+        openocd_used="openocd.exe",
+        probe_vendor_used="ST-Link V2",
+        protocol_used="SWD",
+        normal_connect_ok=False,
+        under_reset_connect_ok=False,
+        target_voltage_v=3.26,
+        raw_output="Error: init mode failed (unable to connect to the target)",
+    )
+    rep_st = run_full_diagnosis(
+        project_dir="",
+        mode_override="STM32_KEIL",
+        run_hw_probe=True,
+        rules=rules,
+        _env_override=env_bundled_only,
+        _usb_override=usb_official_stlink,
+        _proc_override=ProcessSnapshot(probe_ok=True),
+        _hw_override=hw_fail_with_v,
+    )
+    assert "USB_STLINK_WINUSB_CONFLICT_KEIL" not in {i.rule_id for i in rep_st.items}
+    assert rep_st.verdict is not None
+    assert "未执行硬件探针" not in rep_st.verdict.evidence_scope
+    assert "3.26V" in rep_st.verdict.evidence_scope
+
+    plan_hla = build_recovery_plan(
+        TargetFamily.STM32F1, RecoveryAction.MASS_ERASE, env_bundled_only, usb_official_stlink, rules, stlink_hla_mode=True
+    )
+    assert plan_hla.ready is True
+    assert "interface/stlink-hla.cfg" in plan_hla.command_preview

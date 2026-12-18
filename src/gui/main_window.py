@@ -431,16 +431,14 @@ class MainWindow(QMainWindow):
         self.rec_action_combo.currentIndexChanged.connect(self._on_recovery_option_changed)
         form.addWidget(self.rec_action_combo, 0, 3)
 
-        self.rec_nrst_chk = QCheckBox("STM32 使用硬件复位 NRST (connect_assert_srst，需已接第 5 根复位线)")
+        self.rec_nrst_chk = QCheckBox("STM32 硬件复位 NRST (connect_assert_srst，需确认 RST 线有效)")
         self.rec_nrst_chk.setChecked(True)
         self.rec_nrst_chk.stateChanged.connect(self._on_recovery_option_changed)
         form.addWidget(self.rec_nrst_chk, 1, 0, 1, 2)
 
-        form.addWidget(QLabel("HPM 板级 cfg:"), 1, 2)
-        self.rec_hpm_board_combo = QComboBox()
-        self.rec_hpm_board_combo.setEditable(True)
-        self.rec_hpm_board_combo.addItems(["boards/hpm6750evk2.cfg", "boards/hpm6750evkmini.cfg"])
-        form.addWidget(self.rec_hpm_board_combo, 1, 3)
+        self.rec_hla_chk = QCheckBox("ST-Link 兼容模式 (stlink-hla，老固件/山寨头连不上时勾选)")
+        self.rec_hla_chk.setChecked(False)
+        form.addWidget(self.rec_hla_chk, 1, 2, 1, 2)
 
         form.addWidget(QLabel("新固件文件:"), 2, 0)
         fw_row = QHBoxLayout()
@@ -455,11 +453,19 @@ class MainWindow(QMainWindow):
         bin_row = QHBoxLayout()
         bin_row.addWidget(QLabel(".bin 基址:"))
         self.rec_bin_addr_edit = QLineEdit("0x08000000")
-        self.rec_bin_addr_edit.setMaximumWidth(120)
+        self.rec_bin_addr_edit.setMaximumWidth(115)
         bin_row.addWidget(self.rec_bin_addr_edit)
         form.addLayout(bin_row, 2, 3)
 
-        lay.addLayout(form)
+        form.addWidget(QLabel("HPM 板级 cfg:"), 3, 0)
+        self.rec_hpm_board_combo = QComboBox()
+        self.rec_hpm_board_combo.setEditable(True)
+        self.rec_hpm_board_combo.addItems(["boards/hpm6750evk2.cfg", "boards/hpm6750evkmini.cfg"])
+        form.addWidget(self.rec_hpm_board_combo, 3, 1, 1, 3)
+
+        form_wrap = QWidget()
+        form_wrap.setLayout(form)
+        lay.addWidget(form_wrap, 0)
 
         btn_row = QHBoxLayout()
         self.btn_rec_preview = QPushButton("生成命令与前置操作预览")
@@ -472,18 +478,22 @@ class MainWindow(QMainWindow):
         btn_row.addStretch()
         lay.addLayout(btn_row)
 
+        rec_splitter = QSplitter(Qt.Orientation.Vertical)
         self.rec_preview_box = QPlainTextEdit()
         self.rec_preview_box.setReadOnly(True)
         self.rec_preview_box.setFont(QFont("Consolas", 10))
-        self.rec_preview_box.setMaximumHeight(170)
+        self.rec_preview_box.setMinimumHeight(80)
         self.rec_preview_box.setPlaceholderText("点击「生成命令与前置操作预览」查看前置手工步骤（如 NRST / BOOT0 / ISP 拨码）与底层 OpenOCD 命令。")
-        lay.addWidget(self.rec_preview_box)
+        rec_splitter.addWidget(self.rec_preview_box)
 
         self.rec_output_box = QPlainTextEdit()
         self.rec_output_box.setReadOnly(True)
         self.rec_output_box.setFont(QFont("Consolas", 10))
+        self.rec_output_box.setMinimumHeight(80)
         self.rec_output_box.setPlaceholderText("救砖 / 硬写入实时输出日志将显示在这里...")
-        lay.addWidget(self.rec_output_box, 1)
+        rec_splitter.addWidget(self.rec_output_box)
+        rec_splitter.setSizes([130, 180])
+        lay.addWidget(rec_splitter, 1)
 
         self.tabs.addTab(tab, "6. 芯片救砖 / 硬刷 Flash")
 
@@ -1126,6 +1136,7 @@ class MainWindow(QMainWindow):
         is_hpm = fam.is_hpm
         is_force = (act == RecoveryAction.FORCE_FLASH)
         self.rec_nrst_chk.setEnabled(not is_hpm)
+        self.rec_hla_chk.setEnabled(not is_hpm)
         self.rec_hpm_board_combo.setEnabled(is_hpm)
         self.rec_fw_edit.setEnabled(is_force)
         self.btn_rec_fw.setEnabled(is_force)
@@ -1176,6 +1187,7 @@ class MainWindow(QMainWindow):
             bin_base_addr=self.rec_bin_addr_edit.text().strip(),
             use_hw_nrst=self.rec_nrst_chk.isChecked(),
             hpm_board_cfg=self.rec_hpm_board_combo.currentText().strip(),
+            stlink_hla_mode=self.rec_hla_chk.isChecked(),
         )
 
     def _preview_recovery_plan(self) -> RecoveryPlan | None:

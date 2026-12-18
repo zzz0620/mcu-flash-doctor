@@ -196,7 +196,7 @@ def _probe_stm32_swd(
 
     if probe.vendor == ProbeVendor.STLINK:
         iface_cfg = "interface/stlink.cfg"
-        transport_args: list[str] = []  # stlink hla 自动走 hla_swd
+        transport_args = ["-c", "transport select swd"]
     elif probe.vendor == ProbeVendor.CMSIS_DAP:
         iface_cfg = "interface/cmsis-dap.cfg"
         transport_args = ["-c", "transport select swd"]
@@ -216,26 +216,26 @@ def _probe_stm32_swd(
     dbgmcu_addr = "0x5C001000" if family == TargetFamily.STM32H7 else "0xE0042000"
     opt_tcl = ""
     if family == TargetFamily.STM32F4:
-        # F4 FLASH_OPTCR (0x40023C14) bits [15:8] 为 RDP
         opt_tcl = "catch { set v [mrw 0x40023C14]; echo [format \"OPT_RDP=0x%02X\" [expr {($v >> 8) & 0xFF}]] }; "
     elif family == TargetFamily.STM32G4:
-        # G4 FLASH_OPTR (0x40022020) bits [7:0] 为 RDP
         opt_tcl = "catch { set v [mrw 0x40022020]; echo [format \"OPT_RDP=0x%02X\" [expr {$v & 0xFF}]] }; "
     elif family == TargetFamily.STM32H7:
-        # H7 FLASH_OPTSR_CUR (0x5200201C) bits [15:8] 为 RDP
         opt_tcl = "catch { set v [mrw 0x5200201C]; echo [format \"OPT_RDP=0x%02X\" [expr {($v >> 8) & 0xFF}]] }; "
     elif family == TargetFamily.STM32F1:
-        # F1 FLASH_OBR (0x4002201C) bit 1 为 RDPRT
         opt_tcl = "catch { set v [mrw 0x4002201C]; if {$v & 2} { echo \"OPT_RDP=0x00\" } else { echo \"OPT_RDP=0xAA\" } }; "
 
-    base_cmd = [
-        ocd.executable,
-        "-s", ocd.scripts_dir,
-        "-f", iface_cfg,
-        *transport_args,
-        "-f", target_cfg,
-        "-c", "adapter speed 400",
-    ]
+    def _build_base(iface: str) -> list[str]:
+        return [
+            ocd.executable,
+            "-s", ocd.scripts_dir,
+            "-f", iface,
+            *transport_args,
+            "-c", "set CPUTAPID 0",
+            "-f", target_cfg,
+            "-c", "adapter speed 400",
+        ]
+
+    base_cmd = _build_base(iface_cfg)
 
     # 阶段 1：Normal 连接（不依赖 NRST 线）
     cmd_normal = [
@@ -259,13 +259,13 @@ def _probe_stm32_swd(
     if rc1 == 0:
         return result
 
-    # 若阶段 1 是 USB 打开失败/驱动错误/被占，直接返回，不无意义地重试 Under Reset
+    # 若阶段 1 是 USB 打开失败/驱动错误/被占，直接返回，不无意义地重试
     out1_l = out1.lower()
     if any(k in out1_l for k in ("libusb_error", "open failed", "unable to find a matching", "unable to open")):
         result.error_summary = "调试器 USB 打开阶段失败（非目标芯片连接问题）"
         return result
 
-    # 阶段 2：Under Reset 复测（用于鉴别“SWD 被代码禁用/进低功耗” vs “物理断连”）
+    # 阶段 2：Under Reset 复测（鉴别“SWD 被代码禁用/进低功耗” vs “物理断连”）
     cmd_ur = [
         *base_cmd,
         "-c", "reset_config srst_only connect_assert_srst",
@@ -277,8 +277,36 @@ def _probe_stm32_swd(
     if rc2 == 0:
         _parse_stm32_output(out2, rules, result, dbgmcu_addr)
         result.error_summary = "普通模式连接失败，但硬件复位（Under Reset）模式成功连上目标芯片！"
-    else:
-        result.error_summary = "普通模式与 Under Reset 模式均未能连接到目标芯片。"
+        return result
+
+    # 阶段 3（ST-Link 专属自动兼容回退）：尝试老固件/山寨头兼容的 stlink-hla.cfg
+    hla_cfg = "interface/stlink-hla.cfg"
+    if probe.vendor == ProbeVendor.STLINK and (Path(ocd.scripts_dir) / hla_cfg).is_file():
+        hla_base = _build_base(hla_cfg)
+        rc3, out3 = _run_openocd(
+            [*hla_base, "-c", "reset_config none", "-c", f"init; catch {{ mdw {dbgmcu_addr} 1 }}; {opt_tcl} shutdown"],
+            timeout=7.0,
+        )
+        if rc3 == 0:
+            result.normal_connect_ok = True
+            result.protocol_used = "SWD (ST-Link HLA 兼容模式)"
+            result.raw_output = out3
+            _parse_stm32_output(out3, rules, result, dbgmcu_addr)
+            result.error_summary = "已通过 ST-Link HLA 兼容模式成功连通！"
+            return result
+        rc4, out4 = _run_openocd(
+            [*hla_base, "-c", "reset_config srst_only connect_assert_srst", "-c", f"init; catch {{ mdw {dbgmcu_addr} 1 }}; {opt_tcl} shutdown"],
+            timeout=7.0,
+        )
+        if rc4 == 0:
+            result.under_reset_connect_ok = True
+            result.protocol_used = "SWD (ST-Link HLA 兼容模式)"
+            result.under_reset_raw_output = out4
+            _parse_stm32_output(out4, rules, result, dbgmcu_addr)
+            result.error_summary = "普通模式连接失败，但通过 ST-Link HLA 兼容模式 + Under Reset 成功连上目标芯片！"
+            return result
+
+    result.error_summary = "普通模式、Under Reset 模式" + ("及 ST-Link HLA 兼容模式" if probe.vendor == ProbeVendor.STLINK else "") + "均未能连接到目标芯片。"
     return result
 
 
